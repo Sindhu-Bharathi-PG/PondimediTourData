@@ -219,9 +219,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.removeTag = (containerId, index) => {
         let dataArray;
-        if (containerId === 'departments-tags') dataArray = departments;
-        else if (containerId === 'specialties-tags') dataArray = specialties;
-        else if (containerId === 'equipment-tags') dataArray = equipment;
+        if (containerId === 'departments-list') dataArray = departments;
+        else if (containerId === 'specialties-list') dataArray = specialties;
+        else if (containerId === 'equipment-list') dataArray = equipment;
+        else if (containerId === 'highlights-list') dataArray = highlights;
         
         if (dataArray) {
             dataArray.splice(index, 1);
@@ -229,54 +230,63 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // Initialize tag inputs
-    createTagInput('departments-tags', 'departments-input', departments);
-    createTagInput('specialties-tags', 'specialties-input', specialties);
-    createTagInput('equipment-tags', 'equipment-input', equipment);
+    // Initialize tag inputs (using list container IDs)
+    createTagInput('departments-list', 'department-input', departments);
+    createTagInput('specialties-list', 'specialty-input', specialties);
+    createTagInput('equipment-list', 'equipment-input', equipment);
+
+    // Global functions for Add buttons
+    window.addDepartment = () => {
+        const input = document.getElementById('department-input');
+        const value = input.value.trim();
+        if (value && !departments.includes(value)) {
+            departments.push(value);
+            renderTags('departments-list', departments);
+            input.value = '';
+        }
+    };
+
+    window.addSpecialty = () => {
+        const input = document.getElementById('specialty-input');
+        const value = input.value.trim();
+        if (value && !specialties.includes(value)) {
+            specialties.push(value);
+            renderTags('specialties-list', specialties);
+            input.value = '';
+        }
+    };
+
+    window.addEquipment = () => {
+        const input = document.getElementById('equipment-input');
+        const value = input.value.trim();
+        if (value && !equipment.includes(value)) {
+            equipment.push(value);
+            renderTags('equipment-list', equipment);
+            input.value = '';
+        }
+    };
 
     // ===== Highlights Management =====
     window.addHighlight = () => {
+        const input = document.getElementById('highlight-input');
+        const value = input.value.trim();
+        if (!value) return;
         if (highlights.length >= 10) {
             showToast('Maximum 10 highlights allowed', 'error');
             return;
         }
-        highlights.push('');
-        renderHighlights();
+        highlights.push(value);
+        renderTags('highlights-list', highlights);
+        input.value = '';
     };
 
-    window.removeHighlight = async (index) => {
-        const items = document.getElementById('highlights-container').children;
-        if (items[index]) {
-            items[index].classList.add('removing');
-            await new Promise(r => setTimeout(r, 400));
+    // Handle Enter key on highlight input
+    document.getElementById('highlight-input')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            addHighlight();
         }
-        highlights.splice(index, 1);
-        renderHighlights();
-    };
-
-    window.updateHighlight = (index, value) => {
-        highlights[index] = value;
-    };
-
-    function renderHighlights() {
-        const container = document.getElementById('highlights-container');
-        if (!container) return;
-
-        container.innerHTML = '';
-        highlights.forEach((item, index) => {
-            const div = document.createElement('div');
-            div.className = 'flex gap-2';
-            div.innerHTML = `
-                <input type="text" 
-                    value="${escapeHtml(item)}" 
-                    onchange="updateHighlight(${index}, this.value)" 
-                    class="form-input flex-1" 
-                    placeholder="Enter a key highlight" />
-                <button type="button" onclick="removeHighlight(${index})" class="btn-danger">×</button>
-            `;
-            container.appendChild(div);
-        });
-    }
+    });
 
     // ===== Reviews Management =====
     window.addReview = () => {
@@ -829,31 +839,33 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ===== File Upload =====
-    const uploadArea = document.getElementById('upload-area');
-    const photosInput = document.getElementById('photos-input');
-    const imagePreview = document.getElementById('image-preview');
+    const uploadArea = document.getElementById('photo-dropzone');
+    const photosInput = document.getElementById('photo-input');
+    const imagePreview = document.getElementById('photos-preview');
 
-    uploadArea.addEventListener('click', () => photosInput.click());
+    if (uploadArea && photosInput) {
+        uploadArea.addEventListener('click', () => photosInput.click());
 
-    uploadArea.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        uploadArea.classList.add('dragover');
-    });
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('border-blue-500', 'bg-blue-50');
+        });
 
-    uploadArea.addEventListener('dragleave', () => {
-        uploadArea.classList.remove('dragover');
-    });
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('border-blue-500', 'bg-blue-50');
+        });
 
-    uploadArea.addEventListener('drop', (e) => {
-        e.preventDefault();
-        uploadArea.classList.remove('dragover');
-        const files = e.dataTransfer.files;
-        handleFiles(files);
-    });
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('border-blue-500', 'bg-blue-50');
+            const files = e.dataTransfer.files;
+            handleFiles(files);
+        });
 
-    photosInput.addEventListener('change', (e) => {
-        handleFiles(e.target.files);
-    });
+        photosInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+    }
 
     function handleFiles(files) {
         const newFiles = Array.from(files);
@@ -862,15 +874,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function renderImagePreviews() {
+        if (!imagePreview) return;
         imagePreview.innerHTML = '';
         selectedFiles.forEach((file, index) => {
             const reader = new FileReader();
             reader.onload = (e) => {
                 const div = document.createElement('div');
-                div.className = 'image-preview-item';
+                div.className = 'relative group';
                 div.innerHTML = `
-                    <img src="${e.target.result}" alt="Preview" />
-                    <button type="button" onclick="removeImage(${index})" class="remove-image">×</button>
+                    <img src="${e.target.result}" alt="Preview" class="w-full h-32 object-cover rounded-lg" />
+                    <button type="button" onclick="removeImage(${index})" 
+                        class="absolute top-2 right-2 w-6 h-6 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition">×</button>
                 `;
                 imagePreview.appendChild(div);
             };
@@ -881,6 +895,75 @@ document.addEventListener('DOMContentLoaded', () => {
     window.removeImage = (index) => {
         selectedFiles.splice(index, 1);
         renderImagePreviews();
+    };
+
+    // ===== Star Rating for Reviews =====
+    let currentRating = 0;
+    document.querySelectorAll('#star-rating .star').forEach(star => {
+        star.addEventListener('click', () => {
+            currentRating = parseInt(star.dataset.star);
+            updateStarDisplay();
+        });
+    });
+
+    function updateStarDisplay() {
+        document.querySelectorAll('#star-rating .star').forEach(star => {
+            const starValue = parseInt(star.dataset.star);
+            if (starValue <= currentRating) {
+                star.classList.remove('text-gray-300');
+                star.classList.add('text-yellow-400');
+            } else {
+                star.classList.remove('text-yellow-400');
+                star.classList.add('text-gray-300');
+            }
+        });
+    }
+
+    // Review add handler
+    window.addReview = () => {
+        const author = document.getElementById('review-author')?.value.trim();
+        const text = document.getElementById('review-text')?.value.trim();
+        if (!text) {
+            showToast('Please enter review text', 'error');
+            return;
+        }
+        if (reviews.length >= 20) {
+            showToast('Maximum 20 reviews allowed', 'error');
+            return;
+        }
+        reviews.push({ author: author || 'Anonymous', text, rating: currentRating || 5 });
+        renderReviewsList();
+        // Clear inputs
+        document.getElementById('review-author').value = '';
+        document.getElementById('review-text').value = '';
+        currentRating = 0;
+        updateStarDisplay();
+    };
+
+    function renderReviewsList() {
+        const container = document.getElementById('reviews-list');
+        if (!container) return;
+        container.innerHTML = '';
+        reviews.forEach((review, index) => {
+            const div = document.createElement('div');
+            div.className = 'p-3 bg-white border border-gray-200 rounded-lg flex justify-between items-start';
+            div.innerHTML = `
+                <div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="font-medium text-black">${escapeHtml(review.author)}</span>
+                        <span class="text-yellow-400">${'★'.repeat(review.rating)}${'☆'.repeat(5-review.rating)}</span>
+                    </div>
+                    <p class="text-gray-700 text-sm">${escapeHtml(review.text)}</p>
+                </div>
+                <button type="button" onclick="removeReview(${index})" class="text-red-500 hover:text-red-700">×</button>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    window.removeReview = (index) => {
+        reviews.splice(index, 1);
+        renderReviewsList();
     };
 
     // ===== Form Submission =====
