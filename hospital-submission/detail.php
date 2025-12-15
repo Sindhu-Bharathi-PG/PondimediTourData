@@ -1,6 +1,7 @@
 <?php
 // detail.php - View detailed hospital profile
-session_start();
+require_once 'auth.php';
+require_auth(); // Redirect to login if not authenticated
 
 // Load DB config
 require_once 'db_config.php';

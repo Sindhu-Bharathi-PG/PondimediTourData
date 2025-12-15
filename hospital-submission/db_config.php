@@ -1,6 +1,6 @@
 <?php
 function get_db_connection() {
-    // Try environment variables first (Vercel/Production)
+    // Try environment variables first (Production)
     if (getenv('DB_HOST')) {
         $host = getenv('DB_HOST');
         $port = getenv('DB_PORT');
@@ -21,7 +21,25 @@ function get_db_connection() {
     }
 
     if (!isset($host)) {
-        die('Database configuration not found. Please set Environment Variables or create database.ini.');
+        // Return JSON error for API calls
+        if (php_sapi_name() !== 'cli') {
+            header('Content-Type: application/json');
+            http_response_code(500);
+            echo json_encode(['success' => false, 'error' => 'Database configuration not found.']);
+            exit;
+        }
+        throw new Exception('Database configuration not found.');
+    }
+
+    // Check if PostgreSQL extension is loaded
+    if (!function_exists('pg_connect')) {
+        if (php_sapi_name() !== 'cli') {
+            header('Content-Type: application/json');
+            http_response_code(500);
+            echo json_encode(['success' => false, 'error' => 'PostgreSQL extension (pgsql) is not enabled on this server.']);
+            exit;
+        }
+        throw new Exception('PostgreSQL extension (pgsql) is not enabled.');
     }
 
     // Extract endpoint ID for Neon (if applicable)
@@ -32,12 +50,17 @@ function get_db_connection() {
         $host, $port, $name, $user, $password, $endpoint
     );
 
-    try {
-        $conn = pg_connect($connectionString);
-        if (!$conn) throw new Exception('Connection failed');
-        return $conn;
-    } catch (Exception $e) {
-        die('Database connection failed: ' . $e->getMessage());
+    $conn = @pg_connect($connectionString);
+    if (!$conn) {
+        $error = error_get_last();
+        if (php_sapi_name() !== 'cli') {
+            header('Content-Type: application/json');
+            http_response_code(500);
+            echo json_encode(['success' => false, 'error' => 'Database connection failed. This hosting may block external database connections.']);
+            exit;
+        }
+        throw new Exception('Database connection failed: ' . ($error['message'] ?? 'Unknown error'));
     }
+    return $conn;
 }
 ?>

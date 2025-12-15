@@ -509,7 +509,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Doctor Photo Upload
+    // Doctor Photo Upload (Local Storage)
     window.uploadDoctorPhoto = async (index, input) => {
         if (!input.files || !input.files[0]) return;
         
@@ -521,36 +521,28 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('Uploading photo...', 'success');
         
         try {
-            const API_BASE = window.API_BASE_URL || '';
-            // Request Cloudinary signature from serverless API
-            const sigRes = await fetch(API_BASE + '/api/cloudinary_signature.php');
-            const sig = await sigRes.json();
-            if (sig.error) throw new Error(sig.error || 'Signature error');
-
-            const uploadForm = new FormData();
-            uploadForm.append('file', file);
-            uploadForm.append('api_key', sig.api_key);
-            uploadForm.append('timestamp', sig.timestamp);
-            uploadForm.append('signature', sig.signature);
-            uploadForm.append('folder', sig.folder);
-
-            const cloudRes = await fetch(sig.upload_url, {
+            const response = await fetch('/api/upload.php', {
                 method: 'POST',
-                body: uploadForm
+                body: formData
             });
-            const cloudData = await cloudRes.json();
+            
+            if (!response.ok) {
+                throw new Error(`Upload failed (Status ${response.status})`);
+            }
+            
+            const result = await response.json();
 
-            if (cloudData.secure_url) {
-                doctors[index].photoUrl = cloudData.secure_url;
+            if (result.success && result.url) {
+                doctors[index].photoUrl = result.url;
                 renderDoctors();
                 showToast('Photo uploaded successfully', 'success');
             } else {
-                console.error('Cloudinary upload failed', cloudData);
-                showToast('Upload failed', 'error');
+                console.error('Upload failed', result);
+                showToast('Upload failed: ' + (result.error || 'Server error'), 'error');
             }
         } catch (error) {
             console.error('Upload error:', error);
-            showToast('Upload failed', 'error');
+            showToast('Upload failed. ' + error.message, 'error');
         }
     };
 
@@ -973,43 +965,41 @@ document.addEventListener('DOMContentLoaded', () => {
         
         const submitText = document.getElementById('submit-text');
         const submitLoading = document.getElementById('submit-loading');
-        submitBtn.disabled = true;
-        submitText.classList.add('hidden');
-        submitLoading.classList.remove('hidden');
+        const submitBtn = document.getElementById('submit-btn'); // Ensure button is selected
+        
+        if(submitBtn) submitBtn.disabled = true;
+        if(submitText) submitText.classList.add('hidden');
+        if(submitLoading) submitLoading.classList.remove('hidden');
 
         try {
-            // 1. Upload Images
+            // 1. Upload Images to Local Storage
             let uploadedUrls = [];
             if (selectedFiles.length > 0) {
-                // Upload each file directly to Cloudinary using signed uploads
-                const API_BASE = window.API_BASE_URL || '';
-                const sigRes = await fetch(API_BASE + '/api/cloudinary_signature.php');
-                const sig = await sigRes.json();
-                if (sig.error) throw new Error(sig.error || 'Signature error');
-
-                const uploadPromises = selectedFiles.map(async (file) => {
-                    const uploadForm = new FormData();
-                    uploadForm.append('file', file);
-                    uploadForm.append('api_key', sig.api_key);
-                    uploadForm.append('timestamp', sig.timestamp);
-                    uploadForm.append('signature', sig.signature);
-                    uploadForm.append('folder', sig.folder);
-
-                    const cloudRes = await fetch(sig.upload_url, {
-                        method: 'POST',
-                        body: uploadForm
-                    });
-                    return cloudRes.json();
-                });
-
-                const results = await Promise.all(uploadPromises);
-                results.forEach(res => {
-                    if (res.secure_url) {
-                        uploadedUrls.push(res.secure_url);
-                    } else {
-                        console.error('Upload failed:', res);
+                for (const file of selectedFiles) {
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    
+                    try {
+                        const response = await fetch('/api/upload.php', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        
+                        if (!response.ok) {
+                            throw new Error(`Upload failed (Status ${response.status})`);
+                        }
+                        
+                        const result = await response.json();
+                        if (result.success && result.url) {
+                            uploadedUrls.push(result.url); 
+                        } else {
+                            throw new Error(result.error || 'Unknown error');
+                        }
+                    } catch (e) {
+                        console.error('Image upload failed:', e);
+                        showToast('Image upload failed: ' + e.message, 'error');
                     }
-                });
+                }
             }
 
             // 2. Populate Hidden Inputs
@@ -1023,8 +1013,7 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('packages_json').value = JSON.stringify(packages);
             document.getElementById('photos_json_input').value = JSON.stringify(uploadedUrls);
 
-            // 3. Submit via API (JSON)
-            const API_BASE = window.API_BASE_URL || '';
+            // 3. Construct Payload
             const payload = {
                 name: document.querySelector('input[name="name"]').value,
                 type: document.querySelector('select[name="type"]').value,
@@ -1034,61 +1023,78 @@ document.addEventListener('DOMContentLoaded', () => {
                 patient_count_annual: document.querySelector('input[name="patient_count_annual"]').value,
                 accreditations: Array.from(document.querySelectorAll('input[name="accreditations[]"]:checked')).map(i=>i.value),
                 accreditations_other: document.querySelector('input[name="accreditations_other"]').value,
+                
+                // Location
                 address: document.querySelector('textarea[name="address"]').value,
                 city: document.querySelector('input[name="city"]').value,
                 state: document.querySelector('input[name="state"]').value,
+                zip: document.querySelector('input[name="zip"]').value,
                 latitude: document.querySelector('input[name="latitude"]').value,
                 longitude: document.querySelector('input[name="longitude"]').value,
+                
+                // Contact
                 contact_general: document.querySelector('input[name="contact_general"]').value,
                 contact_emergency: document.querySelector('input[name="contact_emergency"]').value,
                 contact_email: document.querySelector('input[name="contact_email"]').value,
                 contact_website: document.querySelector('input[name="contact_website"]').value,
+                
+                // Content
                 description_brief: document.querySelector('textarea[name="description_brief"]').value,
                 description_detailed: document.querySelector('textarea[name="description_detailed"]').value,
                 highlights: highlights,
                 reviews: reviews,
+                
+                // Arrays
                 departments: departments,
                 specialties: specialties,
                 equipment: equipment,
                 facilities: Array.from(document.querySelectorAll('input[name="facilities[]"]:checked')).map(i=>i.value),
                 facilities_other: document.querySelector('input[name="facilities_other"]').value,
+                
                 doctors: doctors,
                 treatments: treatments,
                 packages: packages,
                 photos: uploadedUrls
             };
 
-            try {
-                const res = await fetch(API_BASE + '/api/submit.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const body = await res.json();
-                if (res.ok && body.success) {
-                    showToast('Hospital profile submitted successfully!', 'success');
-                    setTimeout(() => { window.location.href = 'index.html?status=success'; }, 2000);
-                } else {
-                    console.error('Submit failed:', body);
-                    showToast(body.error || 'Submission failed. Check console.', 'error');
-                    submitBtn.disabled = false;
-                    submitText.classList.remove('hidden');
-                    submitLoading.classList.add('hidden');
+            // 4. Submit via API
+            const response = await fetch('/api/submit.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            
+            // Check if response is ok before parsing JSON to avoid syntax errors on 500 HTML pages
+            if (!response.ok) {
+                const text = await response.text();
+                // Try to parse JSON error if possible
+                try {
+                    const errBody = JSON.parse(text);
+                    throw new Error(errBody.error || `Server Error ${response.status}`);
+                } catch(e) {
+                    throw new Error(`Server Error ${response.status}: ${text.substring(0, 50)}...`);
                 }
-            } catch (err) {
-                console.error('Submission error:', err);
-                showToast('An error occurred during submission. Please try again.', 'error');
-                submitBtn.disabled = false;
-                submitText.classList.remove('hidden');
-                submitLoading.classList.add('hidden');
+            }
+            
+            const body = await response.json();
+            
+            if (body.success) {
+                showToast('Hospital profile submitted successfully!', 'success');
+                setTimeout(() => { window.location.href = 'index.html?status=success'; }, 2000);
+            } else {
+                console.error('Submit failed:', body);
+                showToast(body.error || 'Submission failed.', 'error');
+                if(submitBtn) submitBtn.disabled = false;
+                if(submitText) submitText.classList.remove('hidden');
+                if(submitLoading) submitLoading.classList.add('hidden');
             }
 
         } catch (err) {
-            console.error(err);
-            showToast('An error occurred during submission. Please try again.', 'error');
-            submitBtn.disabled = false;
-            submitText.classList.remove('hidden');
-            submitLoading.classList.add('hidden');
+            console.error('Submission error:', err);
+            showToast('Error: ' + err.message, 'error');
+            if(submitBtn) submitBtn.disabled = false;
+            if(submitText) submitText.classList.remove('hidden');
+            if(submitLoading) submitLoading.classList.add('hidden');
         }
     });
 

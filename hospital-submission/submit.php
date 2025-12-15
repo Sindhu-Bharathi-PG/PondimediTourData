@@ -1,12 +1,13 @@
 <?php
 // submit.php - Process hospital profile submission with comprehensive validation
 
-// Load DB config from INI (gitignored)
-$config = parse_ini_file(__DIR__ . '/database.ini', true);
-if (!$config || !isset($config['database'])) {
-    die('Database configuration not found.');
+// Load DB config
+require_once 'db_config.php';
+try {
+    $GLOBALS['pgConn'] = get_db_connection();
+} catch (Exception $e) {
+    die('Database configuration error: ' . $e->getMessage());
 }
-// Brace removed here
 
 // Helper function to execute queries using pg_* functions
 function db_query($sql, $params = []) {

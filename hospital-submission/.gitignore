@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Environment files (keep database.ini for local dev, but don't commit secrets)
+.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Uploads (don't commit uploaded images)
+uploads/*
+!uploads/.gitkeep
+
+# Logs
+*.log
+error_log
+
+# Vercel (not needed for Railway)
+.vercel/

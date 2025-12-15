@@ -1,0 +1,11 @@
+[providers]
+php = "^8.1"
+
+[phases.setup]
+nixPkgs = ["php81", "php81Extensions.pgsql", "php81Extensions.pdo_pgsql", "php81Extensions.fileinfo", "php81Extensions.gd"]
+
+[phases.install]
+cmds = ["mkdir -p /app/uploads && chmod 755 /app/uploads"]
+
+[start]
+cmd = "php -S 0.0.0.0:${PORT:-8080} router.php"

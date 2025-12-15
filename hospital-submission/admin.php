@@ -1,6 +1,7 @@
 <?php
 // admin.php - Admin Dashboard for Hospital Profile Management
-session_start();
+require_once 'auth.php';
+require_auth(); // Redirect to login if not authenticated
 
 // Load DB config
 require_once 'db_config.php';
@@ -100,8 +101,14 @@ $stats = pg_fetch_assoc($statsResult);
                 </div>
             </div>
             <div class="flex items-center gap-4">
+                <span class="text-gray-400 text-sm hidden sm:inline">
+                    👤 <?= htmlspecialchars(get_admin_user()) ?>
+                </span>
                 <a href="index.php" class="btn px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium">
                     + New Submission
+                </a>
+                <a href="logout.php" class="btn px-4 py-2 bg-red-600/20 text-red-400 border border-red-500/30 rounded-lg hover:bg-red-600/30 text-sm font-medium">
+                    Logout
                 </a>
             </div>
         </div>

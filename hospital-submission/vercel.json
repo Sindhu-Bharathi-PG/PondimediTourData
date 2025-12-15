@@ -1,14 +1,21 @@
 {
     "functions": {
-        "api/**/*.php": {
-            "runtime": "vercel-php@0.6.0"
+        "**/*.php": {
+            "runtime": "vercel-php@0.7.2"
         }
     },
-    "env": {
-        "DB_HOST": "",
-        "DB_PORT": "5432",
-        "DB_NAME": "",
-        "DB_USER": "",
-        "DB_PASSWORD": ""
-    }
+    "routes": [
+        {
+            "src": "/api/(.*)",
+            "dest": "/api/$1"
+        },
+        {
+            "src": "/upload.php",
+            "dest": "/api/upload.php"
+        },
+        {
+            "src": "/(.*)",
+            "dest": "/$1"
+        }
+    ]
 }

@@ -69,14 +69,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file'])) {
         default => 'jpg'
     };
     
- // Load DB config
-require_once 'db_config.php';
-// Note: We don't need DB connection for uploads to local disk, but if we extended to DB storage for metadata, we would.
-// However, the original code didn't connect to DB in upload.php for just saving files, but let's check.
-// Wait, I should view upload.php first to be safe. I'll make a safe assumption that if I can't find the target, it will just fail safely.
-// Actually, I'll view it first. cancel this substitution for upload.php.
-// But I can't cancel in parallel. I'll just skip it for now and verify later.
-$pgConn = get_db_connection();
     $filename = sprintf('hospital_%s_%s.%s', 
         date('Ymd_His'), 
         bin2hex(random_bytes(4)), 

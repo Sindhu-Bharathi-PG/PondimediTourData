@@ -604,3 +604,12 @@ html {
         padding: 0;
     }
 }
+
+/* Utility to hide scrollbar for clean horizontal scrolling */
+.scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+.scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}

@@ -1,0 +1,8 @@
+{
+    "name": "hospital-submission",
+    "version": "1.0.0",
+    "description": "Hospital Profile Submission System",
+    "scripts": {
+        "start": "php -S 0.0.0.0:${PORT:-8080} -t ."
+    }
+}

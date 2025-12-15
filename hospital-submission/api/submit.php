@@ -144,10 +144,10 @@ try {
     echo json_encode(['success' => true]);
     exit;
 
-} catch (Exception $e) {
+} catch (Throwable $e) {
     http_response_code(500);
     error_log('Submit API error: ' . $e->getMessage());
-    echo json_encode(['success' => false, 'error' => 'Database error.']);
+    echo json_encode(['success' => false, 'error' => 'Database error: ' . $e->getMessage()]);
     exit;
 }
 
